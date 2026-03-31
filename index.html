@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trò Chơi Bắn Bóng Nam Châm</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b0c10;
+            background-image: radial-gradient(circle at center, #1f2833 0%, #0b0c10 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            touch-action: none; /* Ngăn cuộn trang trên mobile */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            /* Đã gỡ bỏ max-width để giao diện trải dài full màn hình */
+            background: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #020111 0%, #20124d 100%);
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 25px;
+            font-size: 24px;
+            color: #333;
+            font-weight: 900;
+            text-shadow: 2px 2px 0px #fff, -2px -2px 0px #fff, 2px -2px 0px #fff, -2px 2px 0px #fff;
+        }
+
+        .score-box { color: #d32f2f; }
+        .time-box { color: #1976d2; }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            text-align: center;
+            color: white;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .title {
+            font-size: 48px;
+            color: #FFD700;
+            text-shadow: 3px 3px 0 #c2185b;
+            margin-bottom: 20px;
+            line-height: 1.2;
+        }
+
+        .instructions {
+            font-size: 20px;
+            max-width: 80%;
+            margin-bottom: 30px;
+            line-height: 1.5;
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 24px;
+            font-weight: bold;
+            font-family: 'Nunito', sans-serif;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #2E7D32;
+            transition: transform 0.1s, box-shadow 0.1s;
+            text-transform: uppercase;
+        }
+
+        .btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #2E7D32;
+        }
+
+        .result-score {
+            font-size: 60px;
+            color: #4CAF50;
+            text-shadow: 2px 2px 0 #fff;
+            margin: 10px 0 10px 0;
+        }
+        
+        .stats-container {
+            font-size: 20px; 
+            margin-bottom: 30px; 
+            background: rgba(0,0,0,0.5); 
+            padding: 15px 30px; 
+            border-radius: 10px; 
+            border: 2px solid rgba(255,255,255,0.2);
+            text-align: left;
+        }
+
+        /* Nút bắn trên mobile */
+        .shoot-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 82, 82, 0.6);
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 18px;
+            font-weight: 900;
+            user-select: none;
+            touch-action: none;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: transform 0.1s, background 0.1s;
+        }
+
+        .shoot-btn:active {
+            background: rgba(255, 82, 82, 0.9);
+            transform: scale(0.9);
+        }
+
+        /* Controls hint for PC */
+        .controls-hint {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            text-align: center;
+            font-size: 14px;
+            color: #ccc;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    
+    <div class="ui-layer">
+        <div class="hud hidden" id="hud">
+            <div class="score-box">Điểm: <span id="scoreVal">0</span></div>
+            <div class="time-box">Thời gian: <span id="timeVal">60</span>s</div>
+        </div>
+        <div class="controls-hint hidden" id="controlsHint">Kéo để di chuyển - Nhấn "BẮN" (hoặc phím Space)</div>
+        <div class="shoot-btn hidden" id="shootBtn">BẮN</div>
+    </div>
+
+    <!-- Màn hình bắt đầu -->
+    <div class="overlay" id="startScreen">
+        <div class="title">BẮN BÓNG<br>NAM CHÂM</div>
+        <div class="instructions">
+            <strong>Luật chơi:</strong><br>
+            Bắn các quả bóng rơi xuống!<br>
+            <span style="color: #4CAF50;">Trúng câu <b>ĐÚNG</b> về nam châm: +10 điểm</span><br>
+            <span style="color: #FF5252;">Trúng câu <b>SAI</b> về nam châm: -5 điểm</span><br>
+            Thời gian: 60 giây.
+        </div>
+        <button class="btn" onclick="startGame()">Chơi Ngay</button>
+    </div>
+
+    <!-- Màn hình kết thúc -->
+    <div class="overlay hidden" id="endScreen">
+        <div class="title" style="color: #FF9800;">HẾT GIỜ!</div>
+        <div style="font-size: 24px;">Tổng điểm của bạn:</div>
+        <div class="result-score" id="finalScore">0</div>
+        
+        <div class="stats-container">
+            <div style="color: #4CAF50; margin-bottom: 10px; font-weight: bold;">Điểm cộng (Bắn đúng): +<span id="earnedScoreVal">0</span></div>
+            <div style="color: #FF5252; font-weight: bold;">Điểm trừ (Bắn sai): -<span id="lostScoreVal">0</span></div>
+        </div>
+
+        <button class="btn" onclick="resetGame()">Chơi Lại</button>
+    </div>
+</div>
+
+<script>
+    const gameContainer = document.getElementById('game-container');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Hàm thay đổi kích thước canvas cho vừa màn hình thiết bị
+    function resizeCanvas() {
+        canvas.width = gameContainer.clientWidth;
+        canvas.height = gameContainer.clientHeight;
+        if (typeof player !== 'undefined' && player) {
+            player.y = canvas.height - player.height - 20; // Cách đáy 20px để dễ vuốt trên mobile
+            if (player.x > canvas.width) player.x = canvas.width / 2;
+        }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // UI Elements
+    const startScreen = document.getElementById('startScreen');
+    const endScreen = document.getElementById('endScreen');
+    const hud = document.getElementById('hud');
+    const controlsHint = document.getElementById('controlsHint');
+    const shootBtn = document.getElementById('shootBtn');
+    const scoreElement = document.getElementById('scoreVal');
+    const timeElement = document.getElementById('timeVal');
+    const finalScoreElement = document.getElementById('finalScore');
+    const earnedScoreElement = document.getElementById('earnedScoreVal');
+    const lostScoreElement = document.getElementById('lostScoreVal');
+
+    // Dữ liệu câu hỏi
+    const correctPhrases = [
+        "Nam châm có hai cực", "Cùng cực đẩy nhau", "Khác cực hút nhau", 
+        "Từ trường tồn tại", "Kim la bàn chỉ Bắc", "Sắt bị hút", 
+        "Nam châm điện cần dòng điện", "Từ trường mạnh ở cực", 
+        "Có thể nhiễm từ", "Đường sức từ có hướng"
+    ];
+
+    const wrongPhrases = [
+        "Nam châm một cực", "Cùng cực hút nhau", "Hút mọi vật", 
+        "Không có từ trường", "Kim la bàn chỉ lung tung", "Nhựa bị hút mạnh", 
+        "Không cần dòng điện", "Từ trường yếu ở cực", 
+        "Không nhiễm từ", "Không có đường sức từ"
+    ];
+
+    const ballColors = [
+        { c1: '#ff4b1f', c2: '#ff9068' }, // Đỏ/Cam
+        { c1: '#1CB5E0', c2: '#000046' }, // Xanh dương
+        { c1: '#56ab2f', c2: '#a8e063' }, // Xanh lá
+        { c1: '#8E2DE2', c2: '#4A00E0' }, // Tím
+        { c1: '#f12711', c2: '#f5af19' }, // Vàng/Đỏ
+        { c1: '#FF0099', c2: '#493240' }  // Hồng
+    ];
+
+    // Trạng thái game
+    let gameState = 'START'; // START, PLAYING, END
+    let score = 0;
+    let earnedScore = 0; // Thống kê điểm đạt được
+    let lostScore = 0;   // Thống kê điểm bị trừ
+    let timeLeft = 60;
+    let timerInterval;
+
+    // Đối tượng game
+    let player;
+    let bullets = [];
+    let balls = [];
+    let particles = [];
+    let floatingTexts = [];
+    let stars = []; // Thêm mảng chứa các ngôi sao
+
+    // Lớp Ngôi sao (Nền không gian)
+    class Star {
+        constructor() {
+            this.x = Math.random() * canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.size = Math.random() * 2 + 0.5; // Kích thước ngẫu nhiên
+            this.speed = Math.random() * 3 + 0.5; // Tốc độ rơi
+            this.alpha = Math.random() * 0.8 + 0.2; // Độ sáng
+        }
+
+        update() {
+            this.y += this.speed;
+            if (this.y > canvas.height) {
+                this.y = 0; // Quay lại trên cùng khi rơi khỏi màn hình
+                this.x = Math.random() * canvas.width;
+            }
+        }
+
+        draw(ctx) {
+            ctx.globalAlpha = this.alpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    // Lớp Người chơi (Khẩu pháo hình Nam châm chữ U)
+    class Player {
+        constructor() {
+            this.width = 80;
+            this.height = 70;
+            this.x = canvas.width / 2;
+            this.y = canvas.height - this.height - 20;
+            this.speed = 9; // Tăng tốc độ chạy để phù hợp màn hình rộng
+            this.moveLeft = false;
+            this.moveRight = false;
+        }
+
+        update() {
+            if (this.moveLeft) this.x -= this.speed;
+            if (this.moveRight) this.x += this.speed;
+            
+            // Giới hạn màn hình
+            if (this.x < this.width / 2) this.x = this.width / 2;
+            if (this.x > canvas.width - this.width / 2) this.x = canvas.width - this.width / 2;
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Vẽ Nam châm chữ U
+            ctx.lineWidth = 20;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Cực Nam (Đỏ) - Nửa trái
+            ctx.strokeStyle = '#e53935';
+            ctx.beginPath();
+            ctx.moveTo(-25, 0);
+            ctx.lineTo(-25, 40);
+            ctx.arc(0, 40, 25, Math.PI, Math.PI / 2, true);
+            ctx.stroke();
+
+            // Cực Bắc (Xanh) - Nửa phải
+            ctx.strokeStyle = '#1e88e5';
+            ctx.beginPath();
+            ctx.moveTo(0, 65);
+            ctx.arc(0, 40, 25, Math.PI / 2, 0, true);
+            ctx.lineTo(25, 0);
+            ctx.stroke();
+
+            // Kí hiệu N và S
+            ctx.fillStyle = 'white';
+            ctx.font = '14px Nunito';
+            ctx.textAlign = 'center';
+            ctx.fillText('N', -25, 20);
+            ctx.fillText('S', 25, 20);
+
+            // Nòng súng ở giữa
+            ctx.fillStyle = '#555';
+            ctx.fillRect(-8, -15, 16, 40);
+            ctx.fillStyle = '#ffb300';
+            ctx.beginPath();
+            ctx.arc(0, -15, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    // Lớp Đạn
+    class Bullet {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.radius = 6;
+            this.speed = 12;
+            this.active = true;
+        }
+
+        update() {
+            this.y -= this.speed;
+            if (this.y < -10) this.active = false;
+        }
+
+        draw(ctx) {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFF59D';
+            ctx.fill();
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#FFEB3B';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    // Lớp Bóng
+    class Ball {
+        constructor() {
+            // Tăng kích thước quả bóng để chứa chữ lớn hơn (50 - 65)
+            this.radius = Math.random() * 15 + 50; 
+            this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+            this.y = -this.radius;
+            this.speed = Math.random() * 1.5 + 1.0; // Tốc độ rơi ngẫu nhiên
+            
+            // 50% đúng, 50% sai
+            this.isCorrect = Math.random() > 0.5;
+            if (this.isCorrect) {
+                this.text = correctPhrases[Math.floor(Math.random() * correctPhrases.length)];
+            } else {
+                this.text = wrongPhrases[Math.floor(Math.random() * wrongPhrases.length)];
+            }
+
+            const colorTheme = ballColors[Math.floor(Math.random() * ballColors.length)];
+            this.color1 = colorTheme.c1;
+            this.color2 = colorTheme.c2;
+            this.active = true;
+        }
+
+        update() {
+            this.y += this.speed;
+            if (this.y > canvas.height + this.radius) {
+                this.active = false; // Xóa bóng khi rơi khỏi màn hình
+            }
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Vẽ bóng gradient
+            const gradient = ctx.createRadialGradient(-15, -15, 5, 0, 0, this.radius);
+            gradient.addColorStop(0, this.color1);
+            gradient.addColorStop(1, this.color2);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // Viền nhẹ
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.stroke();
+
+            // Bóng đổ sáng
+            ctx.beginPath();
+            ctx.arc(-10, -15, this.radius/3, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fill();
+
+            // Vẽ chữ
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            // Cập nhật font chữ lớn hơn và in đậm
+            ctx.font = 'bold 16px Nunito'; 
+            ctx.shadowColor = "rgba(0,0,0,0.8)";
+            ctx.shadowBlur = 3;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 1;
+            
+            // Tăng khoảng cách dòng (line height) lên 20
+            this.wrapText(ctx, this.text, 0, 0, this.radius * 1.8, 20); 
+
+            ctx.restore();
+        }
+
+        wrapText(context, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '';
+            const lines = [];
+
+            for(let n = 0; n < words.length; n++) {
+                const testLine = line + words[n] + ' ';
+                const metrics = context.measureText(testLine);
+                const testWidth = metrics.width;
+                if (testWidth > maxWidth && n > 0) {
+                    lines.push(line);
+                    line = words[n] + ' ';
+                } else {
+                    line = testLine;
+                }
+            }
+            lines.push(line);
+
+            const startY = y - ((lines.length - 1) * lineHeight) / 2;
+            for(let i = 0; i < lines.length; i++) {
+                context.fillText(lines[i], x, startY + (i * lineHeight));
+            }
+        }
+    }
+
+    // Lớp Hạt nổ
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.vx = (Math.random() - 0.5) * 10;
+            this.vy = (Math.random() - 0.5) * 10;
+            this.radius = Math.random() * 4 + 2;
+            this.color = color;
+            this.life = 1.0;
+            this.decay = Math.random() * 0.05 + 0.02;
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.life -= this.decay;
+        }
+
+        draw(ctx) {
+            ctx.globalAlpha = this.life;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    // Chữ bay lên (Báo điểm)
+    class FloatingText {
+        constructor(x, y, text, color) {
+            this.x = x;
+            this.y = y;
+            this.text = text;
+            this.color = color;
+            this.life = 1.0;
+        }
+
+        update() {
+            this.y -= 2;
+            this.life -= 0.02;
+        }
+
+        draw(ctx) {
+            ctx.globalAlpha = this.life;
+            ctx.fillStyle = this.color;
+            ctx.font = 'bold 28px Nunito';
+            ctx.textAlign = 'center';
+            ctx.shadowColor = "white";
+            ctx.shadowBlur = 4;
+            ctx.fillText(this.text, this.x, this.y);
+            ctx.globalAlpha = 1.0;
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    // Khởi tạo
+    function init() {
+        resizeCanvas(); // Đảm bảo kích thước chuẩn
+        player = new Player();
+        bullets = [];
+        balls = [];
+        particles = [];
+        floatingTexts = [];
+        
+        // Tạo bầu trời sao cho nền không gian (tăng số lượng sao trên màn to)
+        stars = [];
+        const starCount = Math.floor(canvas.width / 5);
+        for (let i = 0; i < starCount; i++) {
+            stars.push(new Star());
+        }
+
+        score = 0;
+        earnedScore = 0;
+        lostScore = 0;
+        timeLeft = 60;
+        updateHUD();
+    }
+
+    // Bắt đầu game
+    function startGame() {
+        startScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+        controlsHint.classList.remove('hidden');
+        shootBtn.classList.remove('hidden');
+        gameState = 'PLAYING';
+        init();
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateHUD();
+            if (timeLeft <= 0) {
+                gameOver();
+            }
+        }, 1000);
+
+        gameLoop();
+    }
+
+    function resetGame() {
+        endScreen.classList.add('hidden');
+        startGame();
+    }
+
+    function gameOver() {
+        gameState = 'END';
+        clearInterval(timerInterval);
+        hud.classList.add('hidden');
+        controlsHint.classList.add('hidden');
+        shootBtn.classList.add('hidden');
+        endScreen.classList.remove('hidden');
+        
+        // Hiển thị thống kê điểm
+        finalScoreElement.innerText = score;
+        earnedScoreElement.innerText = earnedScore;
+        lostScoreElement.innerText = lostScore;
+    }
+
+    function updateHUD() {
+        scoreElement.innerText = score;
+        timeElement.innerText = timeLeft;
+    }
+
+    function shoot() {
+        if (gameState !== 'PLAYING') return;
+        bullets.push(new Bullet(player.x, player.y - 30));
+    }
+
+    function createExplosion(x, y, color) {
+        for (let i = 0; i < 20; i++) {
+            particles.push(new Particle(x, y, color));
+        }
+    }
+
+    // Logic va chạm
+    function checkCollisions() {
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            let b = bullets[i];
+            for (let j = balls.length - 1; j >= 0; j--) {
+                let ball = balls[j];
+                let dx = b.x - ball.x;
+                let dy = b.y - ball.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < b.radius + ball.radius) {
+                    // Va chạm
+                    b.active = false;
+                    ball.active = false;
+                    createExplosion(ball.x, ball.y, ball.color1);
+
+                    if (ball.isCorrect) {
+                        score += 10;
+                        earnedScore += 10; // Cập nhật điểm đạt
+                        floatingTexts.push(new FloatingText(ball.x, ball.y, "+10", "#4CAF50"));
+                    } else {
+                        score -= 5;
+                        lostScore += 5; // Cập nhật điểm trừ (lưu số dương để hiển thị với dấu trừ ở HTML)
+                        floatingTexts.push(new FloatingText(ball.x, ball.y, "-5", "#f44336"));
+                    }
+                    updateHUD();
+                    break; // Một viên đạn chỉ phá 1 bóng
+                }
+            }
+        }
+    }
+
+    // Vòng lặp chính
+    let frameCount = 0;
+    function gameLoop() {
+        if (gameState !== 'PLAYING') return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Cập nhật và Vẽ nền không gian (các vì sao)
+        stars.forEach(s => { s.update(); s.draw(ctx); });
+
+        frameCount++;
+
+        // Tính tốc độ sinh bóng dựa trên độ rộng màn hình (rộng sinh nhiều hơn)
+        let spawnInterval = canvas.width > 800 ? 30 : 60;
+        
+        if (frameCount % spawnInterval === 0) {
+            balls.push(new Ball());
+        }
+
+        // Cập nhật và Vẽ
+        player.update();
+        player.draw(ctx);
+
+        bullets.forEach(b => { b.update(); b.draw(ctx); });
+        bullets = bullets.filter(b => b.active);
+
+        balls.forEach(ball => { ball.update(); ball.draw(ctx); });
+        balls = balls.filter(ball => ball.active);
+
+        particles.forEach(p => { p.update(); p.draw(ctx); });
+        particles = particles.filter(p => p.life > 0);
+
+        floatingTexts.forEach(ft => { ft.update(); ft.draw(ctx); });
+        floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+        checkCollisions();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Xử lý sự kiện Điều khiển
+    // 1. Chuột
+    canvas.addEventListener('mousemove', (e) => {
+        if(gameState !== 'PLAYING') return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        let x = (e.clientX - rect.left) * scaleX;
+        player.x = x;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+        // Tránh bị dính sự kiện mousedown ở nút bắn vào canvas
+        if (e.target !== shootBtn) {
+            shoot();
+        }
+    });
+
+    // 2. Cảm ứng (Mobile/Tablet)
+    canvas.addEventListener('touchmove', (e) => {
+        if(gameState !== 'PLAYING') return;
+        e.preventDefault(); // Tránh cuộn trang khi đang chơi
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        let x = (e.touches[0].clientX - rect.left) * scaleX;
+        player.x = x;
+    }, {passive: false});
+
+    canvas.addEventListener('touchstart', (e) => {
+        if(gameState !== 'PLAYING') return;
+        // Kiểm tra xem user có đang bấm nút Bắn không
+        if (e.target !== shootBtn) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            let x = (e.touches[0].clientX - rect.left) * scaleX;
+            player.x = x; // Cập nhật vị trí ngay khi chạm
+        }
+    }, {passive: false});
+
+    // Xử lý nút bắn trên màn hình
+    function handleBtnShoot(e) {
+        if(gameState !== 'PLAYING') return;
+        e.preventDefault();
+        e.stopPropagation();
+        shoot();
+    }
+    shootBtn.addEventListener('touchstart', handleBtnShoot, {passive: false});
+    shootBtn.addEventListener('mousedown', handleBtnShoot);
+
+    // 3. Bàn phím
+    window.addEventListener('keydown', (e) => {
+        if(gameState !== 'PLAYING') return;
+        if (e.code === 'ArrowLeft') player.moveLeft = true;
+        if (e.code === 'ArrowRight') player.moveRight = true;
+        if (e.code === 'Space') {
+            shoot();
+            e.preventDefault();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft') player.moveLeft = false;
+        if (e.code === 'ArrowRight') player.moveRight = false;
+    });
+
+    // Vẽ cảnh tĩnh màn hình chờ
+    resizeCanvas(); // Kích hoạt tính toán kích thước thực
+
+    // Vẽ nền sao tĩnh
+    const initStarCount = Math.floor(canvas.width / 5);
+    for (let i = 0; i < initStarCount; i++) {
+        stars.push(new Star());
+    }
+    stars.forEach(s => s.draw(ctx));
+
+    player = new Player();
+    player.draw(ctx);
+
+</script>
+</body>
+</html>
